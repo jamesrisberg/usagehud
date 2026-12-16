@@ -10,7 +10,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem!
     /// The desktop widgets (`usage`); kept for the app's lifetime.
     private var widgets: HUDWidgetHost!
-    static let toggleHotKey = HUDHotKey(key: "u", modifiers: ["control", "option"])
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // A menu bar app has no main menu, so without this ⌘C/⌘V/⌘X/⌘A/⌘Z do nothing in text fields.
@@ -70,10 +69,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // <home>/menubar.json, so it follows USAGEHUD_HOME.
         control.router.menuProvider = { [weak self] in self?.statusItem.menu }
         HUDStatusItemPolicy.attach(statusItem, appID: control.manifest.id, store: .home(AppEnvironment.baseDirectory))
-        if AppEnvironment.hotKeysEnabled {
-            if HUDHotKeyCenter.shared.register(Self.toggleHotKey, onPress: { [weak self] in self?.panel.toggle() }) == nil {
-                NSLog("UsageHUD: %@ is taken by another app", Self.toggleHotKey.display)
-            }
+        // Shortcuts are the manifest's `commands`. MacHUD hosts them while running; on its own,
+        // UsageHUD registers its defaults and runs them through its router.
+        let hotKeys = HUDCommandHotKeys.attach(HUDCommandRunner(router: control.router),
+                                               enabled: AppEnvironment.hotKeysEnabled)
+        if !hotKeys.failed.isEmpty {
+            NSLog("UsageHUD: failed to register shortcuts for %@", hotKeys.failed.joined(separator: ", "))
         }
         model.start()
     }

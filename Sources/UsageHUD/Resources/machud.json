@@ -26,5 +26,22 @@
         "refresh": 60
       }
     }
+  ],
+  "commands": [
+    {
+      "id": "toggle",
+      "title": "Show Usage",
+      "help": "Show or hide the UsageHUD panel.",
+      "panel": "main",
+      "hotkey": {"key": "u", "modifiers": ["control", "option"]},
+      "keywords": ["claude", "codex", "limits", "quota"]
+    },
+    {
+      "id": "refresh",
+      "title": "Refresh Usage",
+      "help": "Fetch fresh Claude and Codex usage readings now.",
+      "action": "refresh",
+      "keywords": ["claude", "codex", "reload", "update"]
+    }
   ]
 }

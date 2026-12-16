@@ -8,6 +8,10 @@ All notable changes to UsageHUD are documented here. The format follows
 
 ### Added
 - Optional Antigravity quota meters for Gemini and third-party models in the hover panel, desktop widgets and CLI.
+- Commands for MacHUD's search bar and Shortcuts page: Show Usage (`⌃⌥U`) and Refresh Usage.
+
+### Changed
+- MacHUD now manages UsageHUD's shortcut while running; UsageHUD falls back to its default `⌃⌥U` when run standalone (HUDKit contract 0.6).
 
 ## [0.1.4] - 2026-11-14
 
