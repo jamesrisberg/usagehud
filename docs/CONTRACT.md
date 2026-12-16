@@ -13,6 +13,9 @@ UsageHUD adds.
     `settings.json`;
   - `usage`: `kind: widget`, sizes `small` and `medium` (default `small`), `multiple: true`,
     `refresh: 60`, no per-instance settings.
+  - `commands`: `toggle` (panel `main`, default shortcut `⌃⌥U`) and `refresh` (action `refresh`).
+    Shortcuts are registered through `HUDCommandHotKeys` so MacHUD hosts them while running and
+    UsageHUD falls back to its manifest defaults when standalone.
 - Hover: `panel show from=<edge> anchor=x,y,w,h` slides the panel out of the dock next to the
   button (`HUDPanelTransition.panelFrame`, `HUDAnimation.slide(in:)`); `panel hide to=<edge>` slides
   it back while fading out. Without options it fades in or out where it is. It never takes focus.

@@ -20,7 +20,13 @@ final class ControlHost: HUDPanelHost {
                           verbs: verbs, settingsSchema: "settings.json", kind: .hover, order: 6),
         HUDManifest.Panel(id: widgetType, title: "Usage", symbol: "gauge.with.dots.needle.50percent", kind: .widget,
                           widget: HUDWidgetSpec(sizes: [.small, .medium], defaultSize: .small, multiple: true, refresh: 60)),
-    ], iconName: "gauge.with.dots.needle.50percent")
+    ], iconName: "gauge.with.dots.needle.50percent", commands: [
+        HUDCommand(id: "toggle", title: "Show Usage", help: "Show or hide the UsageHUD panel.", panel: panelID,
+                   hotkey: HUDHotKey(key: "u", modifiers: ["control", "option"]),
+                   keywords: ["claude", "codex", "limits", "quota"]),
+        HUDCommand(id: "refresh", title: "Refresh Usage", help: "Fetch fresh Claude and Codex usage readings now.",
+                   action: "refresh", keywords: ["claude", "codex", "reload", "update"]),
+    ])
 
     let manifest: HUDManifest
     let server: HUDSocketServer

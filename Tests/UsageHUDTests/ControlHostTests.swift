@@ -94,6 +94,45 @@ final class ControlHostTests: XCTestCase {
         XCTAssertEqual(call("panel", ["id": "nope", "action": "show"])["ok"] as? Bool, false)
         XCTAssertEqual(call("action", ["name": "say"])["ok"] as? Bool, false)
     }
+
+    func testCommandHotKeysRegistersManifestChordsAndReportsInHello() throws {
+        var registered: [UInt32: HUDHotKey] = [:]
+        var nextID: UInt32 = 1
+        let registrar = HUDCommandHotKeys.Registrar(
+            register: { chord, _, _ in
+                let id = nextID
+                nextID += 1
+                registered[id] = chord
+                return id
+            },
+            unregister: { registered.removeValue(forKey: $0) }
+        )
+        let hostURL = FileManager.default.temporaryDirectory.appendingPathComponent("usagehud-host-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: hostURL) }
+
+        let hotKeys = HUDCommandHotKeys(runner: HUDCommandRunner(router: host.router),
+                                        enabled: true, hostURL: hostURL,
+                                        isAlive: { _ in true }, registrar: registrar)
+        host.router.commandHotKeys = hotKeys
+        hotKeys.start()
+        defer { hotKeys.stop() }
+
+        let expectedChords = ControlHost.builtinManifest.usableCommands.compactMap { $0.hotkey?.canonical }
+        XCTAssertEqual(registered.values.map(\.canonical), expectedChords)
+        XCTAssertEqual(registered.values.map(\.canonical), [HUDHotKey(key: "u", modifiers: ["control", "option"]).canonical])
+
+        let state = try XCTUnwrap(HUDCommandHotKeys.State(reply: call("hello")))
+        XCTAssertEqual(state.registered, ["toggle"])
+        XCTAssertFalse(state.hosted)
+
+        try HUDMenuHost(pid: getpid() + 1, bundleID: "com.jrisberg.machud", hostsMenus: true, hostsHotkeys: true)
+            .write(to: hostURL)
+        hotKeys.evaluate()
+        XCTAssertTrue(registered.isEmpty)
+        let hostedState = try XCTUnwrap(HUDCommandHotKeys.State(reply: call("hello")))
+        XCTAssertTrue(hostedState.hosted)
+        XCTAssertTrue(hostedState.hasReleased)
+    }
 }
 
 @MainActor
