@@ -5,7 +5,7 @@ import HUDKit
 //
 //   usagehud hello
 //   usagehud usage              # every provider's status, readings and their ages
-//   usagehud refresh            # read both now (same as `usagehud action refresh`)
+//   usagehud refresh            # read enabled providers now (same as `usagehud action refresh`)
 //   usagehud refresh claude     # one provider
 //   usagehud panel toggle id=main
 //   usagehud settings set pollMinutes=10
@@ -15,7 +15,7 @@ let usage = """
 usage: usagehud <command> [key=value ...]
   hello | state | help | quit
   usage                              each provider's status, last reading, its age and windows
-  refresh [claude|codex]             read now (both by default), past any backoff
+  refresh [claude|codex|antigravity]  read enabled providers now, past any backoff
   panel show|hide|toggle id=main
   panel frame id=main x= y= w= h=
   action <verb> [k=v ...]            the long form (action refresh provider=codex)

@@ -10,7 +10,7 @@
       "symbol": "gauge.with.dots.needle.50percent",
       "kind": "hover",
       "order": 6,
-      "defaultSize": [340, 392],
+      "defaultSize": [340, 464],
       "verbs": ["show", "hide", "toggle", "frame", "refresh", "usage"],
       "settingsSchema": "settings.json"
     },

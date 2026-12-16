@@ -9,7 +9,7 @@
       "max": 60,
       "step": 1,
       "default": 5,
-      "help": "How often UsageHUD reads both subscriptions. Opening the panel also reads one that is over a minute old."
+      "help": "How often UsageHUD reads enabled subscriptions. Opening the panel also reads one that is over a minute old."
     },
     {
       "key": "claudeEnabled",
@@ -24,6 +24,13 @@
       "type": "bool",
       "default": true,
       "help": "Reads Codex's sign-in from ~/.codex/auth.json, and its session logs when offline."
+    },
+    {
+      "key": "antigravityEnabled",
+      "title": "Show Antigravity",
+      "type": "bool",
+      "default": false,
+      "help": "Read Gemini and third-party quota windows using the signed-in Antigravity CLI."
     }
   ]
 }

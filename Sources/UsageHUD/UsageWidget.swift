@@ -4,7 +4,7 @@ import SwiftUI
 import UsageHUDKit
 
 /// The `usage` desktop widget: the same meters as the panel, compact. Small: Claude's session
-/// and weekly windows and Codex's tightest window. Medium: both providers side by side.
+/// and weekly windows and Codex's tightest window, or one per provider when three are enabled.
 /// Tapping it opens the panel. It reads the panel's model, so it needs no settings of its own.
 struct UsageWidgetView: View {
     @ObservedObject var model: AppModel
@@ -14,7 +14,16 @@ struct UsageWidgetView: View {
         Group {
             switch context.size {
             case .small: small
-            default: medium
+            default:
+                if shown.count == 3 {
+                    VStack(alignment: .leading, spacing: 8) {
+                        ForEach(shown, id: \.self) { provider in
+                            WidgetProvider(provider: provider, model: model, limit: 2, horizontal: true)
+                        }
+                    }
+                } else {
+                    medium
+                }
             }
         }
         .foregroundStyle(.white)
@@ -30,28 +39,36 @@ struct UsageWidgetView: View {
 
     private var small: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 5) {
-                Image(systemName: "gauge.with.dots.needle.50percent").font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                Text("Usage").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
-                Spacer(minLength: 0)
+            if shown.count < 3 {
+                HStack(spacing: 5) {
+                    Image(systemName: "gauge.with.dots.needle.50percent").font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                    Text("Usage").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
+                    Spacer(minLength: 0)
+                }
             }
             if shown.isEmpty {
                 Spacer(minLength: 0)
-                Text("Both subscriptions are off").font(.system(size: 11)).foregroundStyle(.tertiary)
+                Text("All subscriptions are off").font(.system(size: 11)).foregroundStyle(.tertiary)
                 Spacer(minLength: 0)
             }
             ForEach(shown, id: \.self) { provider in
-                WidgetProvider(provider: provider, model: model, limit: provider == .claude && shown.count > 1 ? 2 : (shown.count > 1 ? 1 : 3))
+                WidgetProvider(provider: provider, model: model, limit: smallLimit(for: provider))
             }
             Spacer(minLength: 0)
         }
     }
 
+    private func smallLimit(for provider: Provider) -> Int {
+        if shown.count == 1 { return 3 }
+        if shown.count == 2 && provider == .claude { return 2 }
+        return 1
+    }
+
     private var medium: some View {
         HStack(alignment: .top, spacing: 16) {
             if shown.isEmpty {
-                Text("Both subscriptions are off. Turn one on in UsageHUD's settings")
+                Text("All subscriptions are off. Turn one on in UsageHUD's settings")
                     .font(.system(size: 12)).foregroundStyle(.tertiary)
             }
             ForEach(shown, id: \.self) { provider in
@@ -74,23 +91,34 @@ private struct WidgetProvider: View {
     let provider: Provider
     @ObservedObject var model: AppModel
     let limit: Int
+    var horizontal = false
 
     var body: some View {
         let status = model.status(provider)
         VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 4) {
                 Image(systemName: provider.symbol).font(.system(size: 9, weight: .bold)).foregroundStyle(provider.tint)
-                Text(provider.displayName).font(.system(size: 11, weight: .semibold))
+                Text(provider.displayName).font(.system(size: 11, weight: .semibold)).lineLimit(1).layoutPriority(1)
                 Spacer(minLength: 2)
-                Text(caption(status)).font(.system(size: 10)).foregroundStyle(Color.white.opacity(0.55)).monospacedDigit()
-                    .lineLimit(1)
+                if horizontal, let credits = model.records[provider]?.reading?.credits {
+                    CreditsRow(credits: credits, compact: true).fixedSize()
+                }
+                ViewThatFits(in: .horizontal) {
+                    Text(caption(status)).font(.system(size: 10)).foregroundStyle(Color.white.opacity(0.55))
+                        .monospacedDigit().fixedSize()
+                    if status == .live { Color.clear.frame(width: 0, height: 0) }
+                }
             }
             let meters = picked
             if meters.isEmpty {
                 Text(empty(status)).font(.system(size: 10)).foregroundStyle(Color.white.opacity(0.55)).lineLimit(2)
             }
-            ForEach(meters, id: \.id) { window in
-                MeterRow(window: window, now: model.now, dimmed: status != .live, compact: true)
+            let layout = horizontal ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(spacing: 5))
+            layout {
+                ForEach(meters, id: \.id) { window in
+                    MeterRow(window: window, now: model.now, dimmed: status != .live, compact: true)
+                        .frame(maxWidth: .infinity)
+                }
             }
         }
     }

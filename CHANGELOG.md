@@ -6,6 +6,9 @@ All notable changes to UsageHUD are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Optional Antigravity quota meters for Gemini and third-party models in the hover panel, desktop widgets and CLI.
+
 ## [0.1.4] - 2026-11-14
 
 ### Fixed

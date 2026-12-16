@@ -112,7 +112,7 @@ final class ControlHost: HUDPanelHost {
             } else if let provider = Provider(rawValue: raw) {
                 providers = [provider]
             } else {
-                done(["ok": false, "error": "provider must be claude, codex or all"])
+                done(["ok": false, "error": "provider must be claude, codex, antigravity or all"])
                 return
             }
             if let one = providers?.first, !model.settings.isEnabled(one) {

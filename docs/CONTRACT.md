@@ -9,7 +9,7 @@ UsageHUD adds.
 
 - Manifest: `Sources/UsageHUD/Resources/machud.json`: app `xyz.machud.usagehud`, socket
   `usagehud`, icon `gauge.with.dots.needle.50percent`, two panels:
-  - `main`: `kind: hover`, `order: 6`, title `Usage`, default 340x392, settings schema
+  - `main`: `kind: hover`, `order: 6`, title `Usage`, default 340x464, settings schema
     `settings.json`;
   - `usage`: `kind: widget`, sizes `small` and `medium` (default `small`), `multiple: true`,
     `refresh: 60`, no per-instance settings.
@@ -17,14 +17,14 @@ UsageHUD adds.
   button (`HUDPanelTransition.panelFrame`, `HUDAnimation.slide(in:)`); `panel hide to=<edge>` slides
   it back while fading out. Without options it fades in or out where it is. It never takes focus.
   A show reads every provider whose last attempt is over a minute old (see Pacing below).
-- Widget: the panel's meters, compact (small: Claude's two fullest windows and Codex's fullest;
-  medium: both providers with credits). A tap opens the panel. MacHUD places and syncs the
+- Widget: the panel's meters, compact (small: one meter per provider when all three are active, otherwise up to three meters;
+  medium: the two fullest meters per provider when all three are active, otherwise up to three, with credits). A tap opens the panel. MacHUD places and syncs the
   instances (`widget sync|create|update|remove|edit|reveal`, HUDKit's `HUDWidgetHost`).
 - Socket: `~/Library/Application Support/MacHUD/sockets/usagehud.sock` (0600); framing and error
   replies as in HUDKit's CONTRACT.md.
 - CLI: `usagehud <command> [key=value ...]` (in `UsageHUD.app/Contents/Helpers/usagehud`, linked
   onto PATH by `install.sh`; grammar and exit codes in HUDKit's docs/CLI.md). `usage` is
-  shorthand for `action name=usage`; `refresh [claude|codex]` for `action name=refresh
+  shorthand for `action name=usage`; `refresh [claude|codex|antigravity]` for `action name=refresh
   [provider=...]`.
 
 ## Verbs
@@ -36,11 +36,11 @@ UsageHUD adds.
 | `subscribe` | `events=state` (optional) | acknowledged, then `{"event": "state", ...}` when visibility, the badge or the status line changes |
 | `panel show` / `hide` / `toggle` | `id=main`, plus MacHUD's `from=`/`to=`/`anchor=`/`reason=` | see Hover |
 | `panel frame` | `id=main x= y= w= h=` | AppKit screen coordinates; at least 100x60 |
-| `settings get` | `key=` (optional) | `{settings: {pollMinutes, claudeEnabled, codexEnabled, menuBar.consumed}}` |
+| `settings get` | `key=` (optional) | `{settings: {pollMinutes, claudeEnabled, codexEnabled, antigravityEnabled, menuBar.consumed}}` |
 | `settings set` | `key=value ...` | validates every value before applying any; turning a provider on reads it |
 | `settings schema` | | `{schema}` from `settings.json` |
-| `action usage` | | `{online, providers: {claude, codex}}`, below |
-| `action refresh` | `provider=claude\|codex\|all` (default `all`) | starts a read past any backoff and replies `{started: [...], online}` at once; `state` is published as each lands. `ok: false` for an unknown provider or one that is off. Offline (`USAGEHUD_OFFLINE`) nothing starts |
+| `action usage` | | `{online, providers: {claude, codex, antigravity}}`, below |
+| `action refresh` | `provider=claude\|codex\|antigravity\|all` (default `all`) | starts a read past any backoff and replies `{started: [...], online}` at once; `state` is published as each lands. `ok: false` for an unknown provider or one that is off. Offline (`USAGEHUD_OFFLINE`) nothing starts |
 | `action show` / `hide` / `toggle` | | same as the panel verbs |
 | `widget ...` | | HUDKit's widget verb, type `usage` |
 | `menu` / `menu-invoke` | `id=` (and optional `title=`) for `menu-invoke` | the status menu (Show Usage, Refresh Now, Quit), so MacHUD can host it |
@@ -55,7 +55,7 @@ UsageHUD adds.
 | `status` | `live`, `stale`, `loading`, `signedOut`, `error` or `off` |
 | `inFlight` | a read is running |
 | `lastReading` | the last good reading, when there is one: `source` (`live` or `sessionLog`), `observedAt` (ISO 8601), `ageSeconds`, `plan`, `windows` (`id`, `label`, `kind`: `session`/`weekly`/`model`/`monthly`/`other`, `percentUsed` 0-100, `resetsAt`, `resetsInSeconds`), `credits` (`hasCredits`, `unlimited`, `balance`) |
-| `problem`, `hint` | why the last attempt gave no reading (`signedOut`, `expired`, `unauthorized`, `keychainNeedsApproval`, `rateLimited`, `server`, `network`, `badPayload`, `credentials`) and the panel's line for it |
+| `problem`, `hint` | why the last attempt gave no reading (`signedOut`, `expired`, `unauthorized`, `keychainNeedsApproval`, `rateLimited`, `server`, `network`, `badPayload`, `credentials`, `cliMissing`, `quotaUnavailable`) and the panel's line for it |
 | `lastAttemptAt`, `retryAt` | the last attempt, and when a backed-off provider is tried again |
 
 A reading is `live` when the last attempt succeeded from the provider's endpoint and it is
@@ -63,13 +63,19 @@ younger than two poll intervals plus a minute; otherwise it is `stale`.
 
 ## Reading, never refreshing
 
-UsageHUD sends exactly two requests, both `GET` without a body:
+UsageHUD reads Claude and Codex with these two HTTP requests:
 
 | Provider | Request | Token |
 |---|---|---|
 | Claude | `https://api.anthropic.com/api/oauth/usage`, `Authorization: Bearer`, `Content-Type: application/json`, `anthropic-beta: oauth-2025-04-20` | `claudeAiOauth.accessToken` from `<CLAUDE_CONFIG_DIR or ~/.claude>/.credentials.json`, else the login Keychain's generic password `Claude Code-credentials` (account: the login name; a custom config directory appends `-` and 8 hex digits of its SHA-256, as Claude Code does) |
 | Codex | `https://chatgpt.com/backend-api/wham/usage`, `Authorization: Bearer`, `Content-Type: application/json`, `User-Agent: codex_cli_rs/0.76.0 (Debian 13.0.0; x86_64) WindowsTerminal`, `Chatgpt-Account-Id` | `tokens.access_token` and `tokens.account_id` from `<CODEX_HOME or ~/.codex>/auth.json` |
 
+- Antigravity reads run an isolated CLI with a session-only status-line callback. The HUD
+  decodes the callback in memory, uses the plan and enabled fraction-based quota buckets,
+  and discards the rest. A missing CLI reports `cliMissing`. A read that ends without quota
+  reports `quotaUnavailable`, or `signedOut` when the CLI is waiting for authentication.
+  Both the five-hour and weekly buckets count toward the badge. Poll failures keep the last
+  good reading and back off.
 - A token is never refreshed, rotated or written: an expired one (`expiresAt`, or the JWT's `exp`,
   within a minute) is not sent, and the panel says "Open Claude Code to refresh your sign-in" /
   "Run codex to sign in". Each access token is sent only to its own provider's host above, and
@@ -129,6 +135,7 @@ UsageHUD sends exactly two requests, both `GET` without a body:
 | `pollMinutes` | int, 1-60 | `5` | minutes between reads |
 | `claudeEnabled` | bool | `true` | read and show Claude; off, the Keychain is never read |
 | `codexEnabled` | bool | `true` | read and show Codex |
+| `antigravityEnabled` | bool | `false` | show Antigravity and run its quota reader |
 | `menuBar.consumed` | bool | `true` | hide the menu bar icon while MacHUD hosts the menu (served by HUDKit) |
 
 Stored in `<home>/preferences.json` (`menuBar.consumed` in `<home>/menubar.json`), where home is
@@ -152,6 +159,7 @@ turns `menuBar.consumed` off. `HUDEditMenu` is installed at launch.
 | `USAGEHUD_OFFLINE` | app | read no credential and send no request; show the cached readings as they are |
 | `CLAUDE_CONFIG_DIR`, `CLAUDE_SECURESTORAGE_CONFIG_DIR` | app | which Claude Code credentials file and Keychain item to read |
 | `CODEX_HOME` | app | where Codex's `auth.json` and `sessions/` are |
+| `USAGEHUD_AGY_BIN` | app | path to the Antigravity CLI executable (default: `agy` on `PATH`) |
 
 ## Launch flags
 

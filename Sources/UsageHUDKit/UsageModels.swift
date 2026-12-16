@@ -1,14 +1,16 @@
 import Foundation
 
-/// The two subscriptions UsageHUD reads.
+/// The subscriptions UsageHUD reads.
 public enum Provider: String, Codable, CaseIterable, Sendable {
     case claude
     case codex
+    case antigravity
 
     public var displayName: String {
         switch self {
         case .claude: return "Claude"
         case .codex: return "Codex"
+        case .antigravity: return "Antigravity"
         }
     }
 }
@@ -112,7 +114,7 @@ extension UsageReading {
 }
 
 /// Why the last attempt at a provider did not produce a reading.
-public enum FetchProblem: Codable, Equatable, Sendable {
+public enum FetchProblem: Error, Codable, Equatable, Sendable {
     /// No credentials: never signed in, or signed out.
     case signedOut
     /// The stored access token has expired. UsageHUD never refreshes it: the CLI that owns it does.
@@ -133,14 +135,16 @@ public enum FetchProblem: Codable, Equatable, Sendable {
     case badPayload
     /// The credentials store could not be read for another reason.
     case credentials(String)
+    case cliMissing
+    case quotaUnavailable
 
     /// Whether this problem came from a request that reached (or tried to reach) the
     /// provider. A panel opening waits out the backoff of these; a local problem (signed out,
     /// expired, the Keychain) is checked again at once, since checking it sends nothing.
     public var isRemote: Bool {
         switch self {
-        case .unauthorized, .rateLimited, .server, .network, .badPayload: return true
-        case .signedOut, .expired, .keychainNeedsApproval, .credentials: return false
+        case .unauthorized, .rateLimited, .server, .network, .badPayload, .quotaUnavailable: return true
+        case .signedOut, .expired, .keychainNeedsApproval, .credentials, .cliMissing: return false
         }
     }
 
@@ -164,6 +168,8 @@ public enum FetchProblem: Codable, Equatable, Sendable {
         case .network: return "network"
         case .badPayload: return "badPayload"
         case .credentials: return "credentials"
+        case .cliMissing: return "cliMissing"
+        case .quotaUnavailable: return "quotaUnavailable"
         }
     }
 
@@ -173,6 +179,9 @@ public enum FetchProblem: Codable, Equatable, Sendable {
         case (.signedOut, .claude): return "Sign in with Claude Code to see usage"
         case (.signedOut, .codex), (.expired, .codex), (.unauthorized, .codex): return "Run codex to sign in"
         case (.expired, .claude), (.unauthorized, .claude): return "Open Claude Code to refresh your sign-in"
+        case (.signedOut, .antigravity), (.expired, .antigravity), (.unauthorized, .antigravity): return "Open Antigravity to sign in"
+        case (.cliMissing, _): return "Install the Antigravity CLI (agy) to see usage"
+        case (.quotaUnavailable, _): return "Open Antigravity and check /usage, then refresh"
         case (.keychainNeedsApproval, _): return "The Keychain held back Claude Code's sign-in. Refresh to try again"
         case (.rateLimited, _): return "\(provider.displayName) is rate-limiting usage reads"
         case (.server(let status), _): return "\(provider.displayName) answered \(status)"

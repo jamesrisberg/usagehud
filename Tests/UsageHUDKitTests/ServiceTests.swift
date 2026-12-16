@@ -492,13 +492,14 @@ final class ServiceTests: XCTestCase {
         }
     }
 
-    /// The only process UsageHUD starts is `/usr/bin/security find-generic-password -s
-    /// <service> -a <user> -w`.
-    func testTheOnlyProcessIsSecurityFindGenericPassword() throws {
+    /// The two process callers have distinct jobs: reading the Claude Keychain item and the Antigravity CLI.
+    func testOnlyTheKeychainReaderAndAntigravityReaderStartProcesses() throws {
         let spawn = try NSRegularExpression(pattern: #"Process\(\)|posix_spawn|NSTask|popen\(|(?<![.\w])system\(|NSWorkspace|openApplication"#)
         let launching = try sourceFiles.filter { spawn.firstMatch(in: $0.text, range: NSRange($0.text.startIndex..., in: $0.text)) != nil }
-        XCTAssertEqual(launching.map(\.name), ["KeychainSecretCommand.swift"])
-        XCTAssertEqual(launching.first?.text.components(separatedBy: "Process()").count, 2, "one Process, once")
+        XCTAssertEqual(launching.map(\.name).sorted(), ["AntigravityCLI.swift", "KeychainSecretCommand.swift"])
+        for file in launching {
+            XCTAssertEqual(file.text.components(separatedBy: "Process()").count, 2, "One launch site in \(file.name)")
+        }
         let invocation = KeychainSecretCommand.Invocation.findClaudeCredentials(service: "Claude Code-credentials", account: "jrisberg")
         XCTAssertEqual(invocation.executable.path, "/usr/bin/security")
         XCTAssertEqual(invocation.arguments, ["find-generic-password", "-s", "Claude Code-credentials", "-a", "jrisberg", "-w"])

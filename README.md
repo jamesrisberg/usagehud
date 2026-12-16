@@ -1,13 +1,14 @@
 # UsageHUD
 
-A MacHUD app: how much of your Claude and Codex subscriptions you have used, at a glance. One
+A MacHUD app: how much of your Claude, Codex and Antigravity subscriptions you have used, at a glance. One
 hover panel with a meter per usage window and a desktop widget with the same meters. macOS 14+.
 
 ## What it is
 
 UsageHUD is a menu bar app (no Dock icon) with one panel on HUD glass. For Claude it shows the
 five-hour session window, the weekly window and the top model's weekly cap (other per-model
-windows appear once they are used); for Codex its windows and the credit balance. Each meter
+windows appear once they are used); for Codex its windows and the credit balance. Enable **Show Antigravity** in
+settings to see the five-hour and weekly quotas for Gemini and third-party models. Each meter
 says how much is used and when the window resets.
 
 It reads the sign-ins you already have: Claude Code's (in the login Keychain) and Codex's
@@ -51,7 +52,7 @@ The menu bar icon has Show Usage, Refresh Now and Quit; while MacHUD runs the ic
 MacHUD shows this menu in its own (turn `menuBar.consumed` off to keep the icon). In the MacHUD
 dock, hover the button to see the panel; its badge is the fullest meter. UsageHUD takes no drops.
 
-The refresh button in the panel's corner reads both subscriptions now, past any backoff.
+The refresh button in the panel's corner reads enabled subscriptions now, past any backoff.
 
 ## Readings and their states
 
@@ -82,6 +83,11 @@ Where the numbers come from:
   from `~/.codex/auth.json` (`CODEX_HOME` if set). Offline, signed out or expired: the newest
   `rate_limits` record in `~/.codex/sessions/**/*.jsonl`, shown with its age.
 
+- **Antigravity**: uses the signed-in `agy` CLI on `PATH` (or `USAGEHUD_AGY_BIN` if set). Each
+  read starts a temporary workspace, takes the first usable quota report and closes the CLI. It
+  works while your own sessions are closed. The HUD converts remaining fractions to percent used
+  and treats inactive reset dates as empty. [Antigravity status-line fields](https://antigravity.google/docs/cli/statusline/)
+
 Reads happen every `pollMinutes` (default 5), at launch, and when the panel opens if the last read
 is over a minute old. A failed read backs that provider off: 2 minutes, doubling to 30 (a
 `Retry-After` from the provider wins). Redirects are refused, so a token never follows one. The
@@ -97,8 +103,9 @@ Full reference: [docs/CONTRACT.md](docs/CONTRACT.md).
 
 ```sh
 usagehud usage                     # each provider's status, last reading, its age and windows
-usagehud refresh                   # read both now
-usagehud refresh codex             # one of them
+usagehud refresh                   # read enabled providers now
+usagehud settings set antigravityEnabled=on
+usagehud refresh antigravity       # read Antigravity on demand
 usagehud state                     # MacHUD's view: badge "42%", one status line
 usagehud settings set pollMinutes=10
 usagehud panel toggle id=main
@@ -112,6 +119,7 @@ usagehud quit
 | `pollMinutes` | int (1-60) | `5` | minutes between reads |
 | `claudeEnabled` | bool | `true` | show Claude (off: its Keychain item is never read) |
 | `codexEnabled` | bool | `true` | show Codex |
+| `antigravityEnabled` | bool | `false` | show Antigravity and read its CLI quota |
 | `menuBar.consumed` | bool | `true` | hide the menu bar icon while MacHUD hosts the menu |
 
 Set them in MacHUD's settings window or with `usagehud settings set key=value`. Stored in

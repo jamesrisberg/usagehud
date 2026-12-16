@@ -15,10 +15,12 @@ enum SnapshotSamples {
         let claudeLive = claudeReading(at: now.addingTimeInterval(-40), now: now)
         let codexLive = codexReading(at: now.addingTimeInterval(-40), now: now)
         let attempt = now.addingTimeInterval(-40)
+        let antigravity = ProviderRecord(reading: antigravityReading(at: attempt), lastAttemptAt: attempt, lastSuccessAt: attempt)
         switch state {
         case .live, .off:
             return [.claude: ProviderRecord(reading: claudeLive, lastAttemptAt: attempt, lastSuccessAt: attempt),
-                    .codex: ProviderRecord(reading: codexLive, lastAttemptAt: attempt, lastSuccessAt: attempt)]
+                    .codex: ProviderRecord(reading: codexLive, lastAttemptAt: attempt, lastSuccessAt: attempt),
+                    .antigravity: antigravity]
         case .stale:
             // Claude's token expired 2 h ago, and its session window has reset since; Codex is
             // offline and shows its session log.
@@ -30,19 +32,23 @@ enum SnapshotSamples {
             return [.claude: ProviderRecord(reading: claudeOld, lastAttemptAt: attempt, lastSuccessAt: old, problem: .expired,
                                             backoffLevel: 3, retryAt: now.addingTimeInterval(600)),
                     .codex: ProviderRecord(reading: logged, lastAttemptAt: attempt, lastSuccessAt: old, problem: .network("offline"),
-                                           backoffLevel: 2, retryAt: now.addingTimeInterval(200))]
+                                           backoffLevel: 2, retryAt: now.addingTimeInterval(200)),
+                    .antigravity: ProviderRecord(reading: antigravityReading(at: old), lastAttemptAt: attempt, lastSuccessAt: old, problem: .quotaUnavailable)]
         case .loading:
             return [:]
         case .signedout:
             return [.claude: ProviderRecord(lastAttemptAt: attempt, problem: .expired),
-                    .codex: ProviderRecord(lastAttemptAt: attempt, problem: .signedOut)]
+                    .codex: ProviderRecord(lastAttemptAt: attempt, problem: .signedOut),
+                    .antigravity: ProviderRecord(lastAttemptAt: attempt, problem: .signedOut)]
         case .error:
             return [.claude: ProviderRecord(lastAttemptAt: attempt, problem: .rateLimited, backoffLevel: 1, retryAt: now.addingTimeInterval(230)),
-                    .codex: ProviderRecord(lastAttemptAt: attempt, problem: .server(503), backoffLevel: 1, retryAt: now.addingTimeInterval(100))]
+                    .codex: ProviderRecord(lastAttemptAt: attempt, problem: .server(503), backoffLevel: 1, retryAt: now.addingTimeInterval(100)),
+                    .antigravity: ProviderRecord(lastAttemptAt: attempt, problem: .quotaUnavailable)]
         case .needsyou:
             return [.claude: ProviderRecord(lastAttemptAt: attempt, problem: .keychainNeedsApproval, backoffLevel: 1,
                                             retryAt: now.addingTimeInterval(80)),
-                    .codex: ProviderRecord(reading: codexLive, lastAttemptAt: attempt, lastSuccessAt: attempt)]
+                    .codex: ProviderRecord(reading: codexLive, lastAttemptAt: attempt, lastSuccessAt: attempt),
+                    .antigravity: antigravity]
         }
     }
 
@@ -62,8 +68,18 @@ enum SnapshotSamples {
         ], credits: Credits(hasCredits: true, unlimited: false, balance: 62_500), plan: "pro", observedAt: observed)
     }
 
+    static func antigravityReading(at observed: Date) -> UsageReading {
+        UsageReading(windows: [
+            UsageWindow(id: "gemini-5h", label: "Gemini 5h", kind: .session, percentUsed: 15, resetsAt: observed.addingTimeInterval(7200), windowSeconds: 18000),
+            UsageWindow(id: "gemini-weekly", label: "Gemini weekly", kind: .weekly, percentUsed: 17, resetsAt: observed.addingTimeInterval(432000), windowSeconds: 604800),
+            UsageWindow(id: "3p-5h", label: "Third-party 5h", kind: .session, percentUsed: 0, resetsAt: nil, windowSeconds: 18000),
+            UsageWindow(id: "3p-weekly", label: "Third-party weekly", kind: .weekly, percentUsed: 0, resetsAt: nil, windowSeconds: 604800)
+        ], plan: "Google AI Ultra", observedAt: observed)
+    }
+
     static func model(_ state: State, now: Date = Date()) -> AppModel {
         let model = AppModel(settingsURL: nil, records: records(state, now: now), now: now, pictureOnline: true)
+        try? model.updateSettings(["antigravityEnabled": "on"])
         if state == .off { try? model.updateSettings(["codexEnabled": "off"]) }
         return model
     }

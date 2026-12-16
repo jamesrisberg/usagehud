@@ -8,21 +8,24 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var pollMinutes: Int
     public var claudeEnabled: Bool
     public var codexEnabled: Bool
+    public var antigravityEnabled: Bool
 
-    public init(pollMinutes: Int = 5, claudeEnabled: Bool = true, codexEnabled: Bool = true) {
+    public init(pollMinutes: Int = 5, claudeEnabled: Bool = true, codexEnabled: Bool = true, antigravityEnabled: Bool = false) {
         self.pollMinutes = pollMinutes
         self.claudeEnabled = claudeEnabled
         self.codexEnabled = codexEnabled
+        self.antigravityEnabled = antigravityEnabled
     }
 
     public static let pollRange = 1...60
     /// The keys `settings get` reports and `settings set` accepts (Resources/settings.json).
-    public static let keys: Set<String> = ["pollMinutes", "claudeEnabled", "codexEnabled"]
+    public static let keys: Set<String> = ["pollMinutes", "claudeEnabled", "codexEnabled", "antigravityEnabled"]
 
     public func isEnabled(_ provider: Provider) -> Bool {
         switch provider {
         case .claude: return claudeEnabled
         case .codex: return codexEnabled
+        case .antigravity: return antigravityEnabled
         }
     }
 
@@ -37,6 +40,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         pollMinutes = Self.value(c, .pollMinutes, default: d.pollMinutes)
         claudeEnabled = Self.value(c, .claudeEnabled, default: d.claudeEnabled)
         codexEnabled = Self.value(c, .codexEnabled, default: d.codexEnabled)
+        antigravityEnabled = Self.value(c, .antigravityEnabled, default: d.antigravityEnabled)
         if !Self.pollRange.contains(pollMinutes) { pollMinutes = d.pollMinutes }
     }
 
@@ -66,9 +70,13 @@ public struct AppSettings: Codable, Equatable, Sendable {
                     throw SettingsError.invalid(key: key, value: value)
                 }
                 next.pollMinutes = minutes
-            case "claudeEnabled", "codexEnabled":
+            case "claudeEnabled", "codexEnabled", "antigravityEnabled":
                 guard let flag = Self.bool(value) else { throw SettingsError.invalid(key: key, value: value) }
-                if key == "claudeEnabled" { next.claudeEnabled = flag } else { next.codexEnabled = flag }
+                switch key {
+                case "claudeEnabled": next.claudeEnabled = flag
+                case "codexEnabled": next.codexEnabled = flag
+                default: next.antigravityEnabled = flag
+                }
             default:
                 throw SettingsError.unknownKey(key)
             }
@@ -77,7 +85,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     }
 
     /// `settings get`'s payload.
-    public var json: [String: Any] { ["pollMinutes": pollMinutes, "claudeEnabled": claudeEnabled, "codexEnabled": codexEnabled] }
+    public var json: [String: Any] { ["pollMinutes": pollMinutes, "claudeEnabled": claudeEnabled, "codexEnabled": codexEnabled,
+                                      "antigravityEnabled": antigravityEnabled] }
 
     static func bool(_ value: String) -> Bool? {
         switch value.lowercased() {

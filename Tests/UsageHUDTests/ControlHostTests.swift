@@ -73,6 +73,18 @@ final class ControlHostTests: XCTestCase {
         XCTAssertEqual(stale["hint"] as? String, "Open Claude Code to refresh your sign-in")
     }
 
+    func testAntigravityIsOptInAndAvailableThroughTheSocket() throws {
+        XCTAssertEqual(call("action", ["name": "refresh", "provider": "antigravity"])["ok"] as? Bool, false)
+        XCTAssertEqual(call("settings", ["action": "set", "antigravityEnabled": "on"])["ok"] as? Bool, true)
+        let providers = try XCTUnwrap(call("action", ["name": "usage"])["providers"] as? [String: [String: Any]])
+        let agy = try XCTUnwrap(providers["antigravity"])
+        XCTAssertEqual(agy["status"] as? String, "live")
+        let reading = try XCTUnwrap(agy["lastReading"] as? [String: Any])
+        XCTAssertEqual((reading["windows"] as? [[String: Any]])?.count, 4)
+        XCTAssertEqual(call("action", ["name": "refresh", "provider": "antigravity"])["ok"] as? Bool, true)
+        XCTAssertTrue((panelState?["status"] as? String)?.contains("Antigravity 15% gemini 5h") == true)
+    }
+
     func testRefreshValidatesAndIsANoOpOffline() {
         XCTAssertEqual(call("action", ["name": "refresh", "provider": "gemini"])["ok"] as? Bool, false)
         let reply = call("action", ["name": "refresh"])

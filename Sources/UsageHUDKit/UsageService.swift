@@ -139,7 +139,7 @@ public enum RefreshTrigger: String, Sendable {
     case user
 }
 
-/// Reads both providers' usage, read-only: it sends the two usage GETs and nothing else. It
+/// Reads Claude and Codex via their usage endpoints and Antigravity via its CLI. It
 /// never refreshes, rotates or writes a token (both CLIs rotate their refresh tokens, so a
 /// refresh here would sign the owner out of Claude Code or Codex); an expired token is
 /// reported as such and the last good reading is shown as stale.
@@ -195,6 +195,12 @@ public actor UsageService {
         switch provider {
         case .claude: next = await refreshClaude(current, trigger: trigger)
         case .codex: next = await refreshCodex(current)
+        case .antigravity:
+            let result = await Task.detached(priority: .utility) { AntigravityCLI.read() }.value
+            switch result {
+            case .success(let reading): next = current.succeeded(with: reading, at: clock())
+            case .failure(let problem): next = current.failed(problem, at: clock())
+            }
         }
         inFlight.remove(provider)
         records[provider] = next

@@ -8,10 +8,18 @@ struct PanelView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            ProviderSection(provider: .claude, model: model)
-            Rectangle().fill(Color.white.opacity(0.1)).frame(height: 1)
-            ProviderSection(provider: .codex, model: model)
-            Spacer(minLength: 0)
+            ScrollView {
+                VStack(alignment: .leading, spacing: model.settings.antigravityEnabled ? 8 : 14) {
+                    ForEach(Provider.allCases, id: \.self) { provider in
+                        if provider != .antigravity || model.settings.antigravityEnabled {
+                            if provider != .claude { Divider() }
+                            ProviderSection(provider: provider, model: model)
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .scrollBounceBehavior(.basedOnSize)
             Footer(model: model)
         }
         .padding(16)
@@ -27,6 +35,7 @@ extension Provider {
         switch self {
         case .claude: return "sparkle"
         case .codex: return "terminal"
+        case .antigravity: return "sparkles"
         }
     }
 
@@ -34,6 +43,7 @@ extension Provider {
         switch self {
         case .claude: return Color(red: 0.91, green: 0.55, blue: 0.42)
         case .codex: return Color(red: 0.55, green: 0.78, blue: 0.98)
+        case .antigravity: return Color(red: 0.70, green: 0.64, blue: 0.98)
         }
     }
 }
@@ -45,7 +55,7 @@ private struct ProviderSection: View {
     var body: some View {
         let status = model.status(provider)
         let record = model.records[provider]
-        VStack(alignment: .leading, spacing: 9) {
+        VStack(alignment: .leading, spacing: model.settings.antigravityEnabled ? 5 : 9) {
             HStack(spacing: 7) {
                 Image(systemName: provider.symbol)
                     .font(.system(size: 12, weight: .semibold))
@@ -83,7 +93,7 @@ private struct ProviderSection: View {
             if status == .loading { PlaceholderMeters() }
         } else {
             let dimmed = status != .live
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: model.settings.antigravityEnabled ? 5 : 9) {
                 if meters.isEmpty {
                     Text("No usage windows on this plan").font(.system(size: 11)).foregroundStyle(.tertiary)
                 }
@@ -280,7 +290,7 @@ private struct Footer: View {
             .buttonStyle(.plain)
             .foregroundStyle(Color.white.opacity(0.75))
             .disabled(!model.isOnline || !model.inFlight.isEmpty)
-            .help("Read both subscriptions now")
+            .help("Read enabled subscriptions now")
             .accessibilityLabel("Refresh")
         }
     }

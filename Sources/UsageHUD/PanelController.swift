@@ -5,7 +5,7 @@ import SwiftUI
 /// Hosts usage readings on the family's glass backdrop without taking focus on hover.
 @MainActor
 final class PanelController {
-    static let size = CGSize(width: 340, height: 392)
+    static let size = CGSize(width: 340, height: 464)
 
     let model: AppModel
     let window: HUDPanelWindow
