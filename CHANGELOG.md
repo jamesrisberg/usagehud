@@ -6,6 +6,11 @@ All notable changes to UsageHUD are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-20
+
+### Changed
+- Rebuilt against HUDKit 0.6.1.
+
 ## [0.2.0] - 2026-12-16
 
 ### Added
